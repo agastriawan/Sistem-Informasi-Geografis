@@ -54,9 +54,8 @@
         <div id="map"></div>
     </div>
 
+    {{ provinsi_list|json_script:"data-provinsi" }}
     <script>
-        // Alamat file JSON dibuat oleh Django dari folder static
-        const URL_PROVINSI = "{% static 'json/provinces.json' %}";
         // Folder GeoJSON batas provinsi: static/json/11.geojson, 12.geojson, dst.
         const URL_FOLDER_JSON = "{% static 'json/' %}";
 
@@ -137,17 +136,25 @@
             }
         }
 
-        // 4. Muat provinces.json lalu buat marker dan daftar
-        async function muatProvinsi() {
+        // 4. Muat data provinsi dari PostgreSQL (tabel provinces) lalu buat marker dan daftar
+        function muatProvinsi() {
             const status = document.getElementById("status");
             const daftar = document.getElementById("daftar");
 
             try {
-                const respon = await fetch(URL_PROVINSI);
-                if (!respon.ok) throw new Error(`HTTP ${respon.status}`);
-                const dataProvinsi = await respon.json();   // array of {id, name, latitude, longitude}
+                const dataProvinsi = JSON.parse(
+                    document.getElementById("data-provinsi").textContent
+                );   // array of {id, name, latitude, longitude}
 
                 daftar.innerHTML = "";
+
+                if (dataProvinsi.length === 0) {
+                    status.textContent = "Data provinsi kosong (tabel provinces)";
+                    daftar.innerHTML = `<div class="pesan">
+                        Belum ada data di tabel <code>provinces</code>.
+                        Silakan isi data provinsi di PostgreSQL terlebih dahulu.</div>`;
+                    return;
+                }
 
                 dataProvinsi.forEach((p) => {
                     const lat = Number(p.latitude);
@@ -171,14 +178,12 @@
                 });
 
                 map.fitBounds(lapisanProvinsi.getBounds(), { padding: [30, 30] });
-                status.textContent = `${dataProvinsi.length} provinsi dimuat dari provinces.json`;
+                status.textContent = `${dataProvinsi.length} provinsi dimuat dari database (tabel provinces)`;
             } catch (err) {
                 console.error(err);
                 status.textContent = "Gagal memuat data";
                 daftar.innerHTML = `<div class="pesan error">
-                    File provinces.json tidak bisa dimuat (${aman(err.message)}).<br><br>
-                    Cek alamat <code>${aman(URL_PROVINSI)}</code> di browser dan
-                    pengaturan STATICFILES_DIRS di settings.py.</div>`;
+                    Data provinsi tidak bisa dimuat (${aman(err.message)}).</div>`;
             }
         }
 
