@@ -1,0 +1,425 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Peta Sebaran Petani dan Lahan Pertanian di Pulau Jawa Tahun 2024</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+          integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: #1e293b; }
+        header {
+            min-height: 58px;
+            padding: 8px 18px;
+            background: #134e4a;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        header h1 { margin: 0; font-size: 17px; font-weight: 700; }
+        header small { display: block; font-size: 12px; opacity: 0.85; margin-top: 2px; }
+
+        .kontrol-warna {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+        }
+        .kontrol-warna select {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #99f6e4;
+            background: #fff;
+            color: #0f172a;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        #map {
+            width: 100%;
+            height: calc(100vh - 58px);
+        }
+
+        .info-panel {
+            padding: 10px 14px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+            border-radius: 8px;
+            min-width: 260px;
+            max-width: 310px;
+            font-size: 13px;
+            line-height: 1.45;
+        }
+        .info-panel h4 {
+            margin: 0 0 6px 0;
+            font-size: 14px;
+            color: #134e4a;
+            border-bottom: 1px solid #e2e8f0;
+            padding-bottom: 4px;
+        }
+        .info-panel table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        .info-panel td {
+            padding: 2px 0;
+            vertical-align: top;
+        }
+        .info-panel td:last-child {
+            text-align: right;
+            font-weight: 600;
+            padding-left: 10px;
+        }
+
+        .legenda {
+            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.18);
+            border-radius: 8px;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+        .legenda h4 {
+            margin: 0 0 6px 0;
+            font-size: 12.5px;
+            color: #0f172a;
+        }
+        .legenda-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .legenda-warna {
+            width: 16px;
+            height: 14px;
+            border-radius: 3px;
+            border: 1px solid rgba(0, 0, 0, 0.2);
+            flex-shrink: 0;
+        }
+
+        .label-provinsi {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            padding: 1px 6px;
+            font-size: 11px;
+            font-weight: 600;
+            color: #0f172a;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+        }
+    </style>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+            integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+    <header>
+        <div>
+            <h1>Peta Sebaran Petani dan Lahan Pertanian di Pulau Jawa Tahun 2024</h1>
+            <small id="status">Memuat data polygon GeoJSON dan statistik petani...</small>
+        </div>
+        <div class="kontrol-warna">
+            <label for="pilih-metrik">Warna menurut:</label>
+            <select id="pilih-metrik">
+                <option value="kepadatan_penduduk">Kepadatan Penduduk (jiwa/km²)</option>
+                <option value="jumlah_petani">Jumlah Petani (unit, ST2023)</option>
+                <option value="populasi">Populasi (jiwa)</option>
+                <option value="luas_panen_padi_ha">Luas Panen Padi (ha)</option>
+                <option value="luas_wilayah_km2">Luas Wilayah (km²)</option>
+            </select>
+        </div>
+    </header>
+
+    <div id="map"></div>
+
+    <script>
+        const URL_PETANI = "{% static 'json/petani_jawa.json' %}";
+        const DAFTAR_GEOJSON = [
+            { kode: "31", url: "{% static 'json/31.geojson' %}" },
+            { kode: "32", url: "{% static 'json/32.geojson' %}" },
+            { kode: "33", url: "{% static 'json/33.geojson' %}" },
+            { kode: "34", url: "{% static 'json/34.geojson' %}" },
+            { kode: "35", url: "{% static 'json/35.geojson' %}" },
+            { kode: "36", url: "{% static 'json/36.geojson' %}" }
+        ];
+
+        const METRIK_CONFIG = {
+            kepadatan_penduduk: {
+                judul: "Kepadatan Penduduk (jiwa/km²)",
+                satuan: "jiwa/km²",
+                desimal: 2,
+                breaks: [5000, 1300, 1150, 950, 0],
+                colors: ["#d73027", "#fc8d59", "#fee08b", "#91cf60", "#1a9850"],
+                labels: ["> 5.000", "1.300 – 5.000", "1.150 – 1.300", "950 – 1.150", "< 950"]
+            },
+            jumlah_petani: {
+                judul: "Jumlah Petani (unit, ST2023)",
+                satuan: "unit",
+                desimal: 0,
+                breaks: [5000000, 3500000, 1000000, 500000, 0],
+                colors: ["#005a32", "#238b45", "#41ab5d", "#a1d99b", "#e5f5e0"],
+                labels: ["> 5.000.000", "3.500.000 – 5.000.000", "1.000.000 – 3.500.000", "500.000 – 1.000.000", "< 500.000"]
+            },
+            populasi: {
+                judul: "Populasi (jiwa)",
+                satuan: "jiwa",
+                desimal: 0,
+                breaks: [45000000, 35000000, 15000000, 10000000, 0],
+                colors: ["#084594", "#2171b5", "#4292c6", "#9ecae1", "#deebf7"],
+                labels: ["> 45 jt", "35 – 45 jt", "15 – 35 jt", "10 – 15 jt", "< 10 jt"]
+            },
+            luas_panen_padi_ha: {
+                judul: "Luas Panen Padi (ha)",
+                satuan: "ha",
+                desimal: 2,
+                breaks: [1500000, 1000000, 250000, 50000, 0],
+                colors: ["#8c510a", "#bf812d", "#dfc27d", "#80cdc1", "#01665e"],
+                labels: ["> 1.500.000", "1.000.000 – 1.500.000", "250.000 – 1.000.000", "50.000 – 250.000", "< 50.000"]
+            },
+            luas_wilayah_km2: {
+                judul: "Luas Wilayah (km²)",
+                satuan: "km²",
+                desimal: 2,
+                breaks: [40000, 30000, 9000, 3000, 0],
+                colors: ["#54278f", "#756bb1", "#9e9ac8", "#cbc9e2", "#f2f0f7"],
+                labels: ["> 40.000", "30.000 – 40.000", "9.000 – 30.000", "3.000 – 9.000", "< 3.000"]
+            }
+        };
+
+        const map = L.map("map").setView([-7.3, 109.5], 7);
+
+        const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        const satelit = L.tileLayer(
+            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            { maxZoom: 19, attribution: "Tiles &copy; Esri" }
+        );
+
+        const grupProvinsi = L.featureGroup().addTo(map);
+        L.control.layers({ "OpenStreetMap": osm, "Citra Satelit": satelit }, { "Provinsi Pulau Jawa": grupProvinsi }).addTo(map);
+        L.control.scale({ imperial: false }).addTo(map);
+
+        let metrikAktif = "kepadatan_penduduk";
+        let layerTerpilih = null;
+        let parentLayerTerpilih = null;
+        const layersGeoJson = [];
+
+        function formatAngka(nilai, desimal = 0) {
+            if (nilai === null || nilai === undefined || Number.isNaN(nilai)) return "-";
+            return Number(nilai).toLocaleString("id-ID", {
+                minimumFractionDigits: desimal,
+                maximumFractionDigits: desimal
+            });
+        }
+
+        function aman(teks) {
+            const div = document.createElement("div");
+            div.textContent = teks ?? "";
+            return div.innerHTML;
+        }
+
+        function ambilWarna(nilai, metrik) {
+            const cfg = METRIK_CONFIG[metrik];
+            for (let i = 0; i < cfg.breaks.length; i++) {
+                if (nilai >= cfg.breaks[i]) {
+                    return cfg.colors[i];
+                }
+            }
+            return cfg.colors[cfg.colors.length - 1];
+        }
+
+        function gayaFitur(data) {
+            const nilai = data ? Number(data[metrikAktif]) : 0;
+            return {
+                fillColor: ambilWarna(nilai, metrikAktif),
+                weight: 1.8,
+                opacity: 1,
+                color: "#ffffff",
+                fillOpacity: 0.78
+            };
+        }
+
+        function gayaTerpilih() {
+            return {
+                weight: 4,
+                color: "#facc15",
+                opacity: 1,
+                fillOpacity: 0.88
+            };
+        }
+
+        function buatTabelDetail(data) {
+            return `
+                <table>
+                    <tr><td>Tahun</td><td>${aman(data.tahun)}</td></tr>
+                    <tr><td>Luas Wilayah</td><td>${formatAngka(data.luas_wilayah_km2, 2)} km²</td></tr>
+                    <tr><td>Populasi</td><td>${formatAngka(data.populasi, 0)} jiwa</td></tr>
+                    <tr><td>Kepadatan Penduduk</td><td>${formatAngka(data.kepadatan_penduduk, 2)} jiwa/km²</td></tr>
+                    <tr><td>Jumlah Petani</td><td>${formatAngka(data.jumlah_petani, 0)} unit</td></tr>
+                    <tr><td>Luas Panen Padi</td><td>${formatAngka(data.luas_panen_padi_ha, 2)} ha</td></tr>
+                </table>
+            `;
+        }
+
+        // Kontrol Info Panel di kanan atas
+        const infoControl = L.control({ position: "topright" });
+        infoControl.onAdd = function () {
+            this._div = L.DomUtil.create("div", "info-panel");
+            this.update();
+            return this._div;
+        };
+        infoControl.update = function (data) {
+            if (!data) {
+                this._div.innerHTML = `
+                    <h4>Statistik Petani Pulau Jawa</h4>
+                    <div>Arahkan kursor atau klik salah satu provinsi untuk melihat detail statistik.</div>
+                `;
+                return;
+            }
+            this._div.innerHTML = `
+                <h4>${aman(data.nama_provinsi)} (Kode ${aman(data.kode)})</h4>
+                ${buatTabelDetail(data)}
+            `;
+        };
+        infoControl.addTo(map);
+
+        // Kontrol Legenda di kanan bawah
+        const legendaControl = L.control({ position: "bottomright" });
+        legendaControl.onAdd = function () {
+            this._div = L.DomUtil.create("div", "legenda");
+            this.update();
+            return this._div;
+        };
+        legendaControl.update = function () {
+            const cfg = METRIK_CONFIG[metrikAktif];
+            let html = `<h4>${aman(cfg.judul)}</h4>`;
+            for (let i = 0; i < cfg.labels.length; i++) {
+                html += `
+                    <div class="legenda-item">
+                        <span class="legenda-warna" style="background:${cfg.colors[i]}"></span>
+                        <span>${aman(cfg.labels[i])}</span>
+                    </div>
+                `;
+            }
+            this._div.innerHTML = html;
+        };
+        legendaControl.addTo(map);
+
+        async function muatData() {
+            const status = document.getElementById("status");
+            try {
+                const resPetani = await fetch(URL_PETANI);
+                if (!resPetani.ok) throw new Error(`Gagal memuat petani_jawa.json (HTTP ${resPetani.status})`);
+                const dataPetani = await resPetani.json();
+
+                const petaDataByKode = {};
+                dataPetani.forEach((row) => {
+                    petaDataByKode[String(row.kode)] = row;
+                });
+
+                const hasilGeoJson = await Promise.all(
+                    DAFTAR_GEOJSON.map(async (item) => {
+                        const res = await fetch(item.url);
+                        if (!res.ok) throw new Error(`Gagal memuat ${item.kode}.geojson (HTTP ${res.status})`);
+                        const geo = await res.json();
+                        return { kode: item.kode, geo };
+                    })
+                );
+
+                hasilGeoJson.forEach(({ kode, geo }) => {
+                    const stats = petaDataByKode[kode];
+                    const layer = L.geoJSON(geo, {
+                        style: () => gayaFitur(stats),
+                        onEachFeature: (feature, fLayer) => {
+                            const nama = stats ? stats.nama_provinsi : (feature.properties?.name || kode);
+                            fLayer.bindTooltip(nama, {
+                                sticky: true,
+                                direction: "top",
+                                className: "label-provinsi"
+                            });
+                            if (stats) {
+                                fLayer.bindPopup(`
+                                    <div style="min-width:230px;font-size:13px;">
+                                        <b style="font-size:14px;color:#134e4a;">${aman(stats.nama_provinsi)} (Kode ${aman(stats.kode)})</b>
+                                        <hr style="margin:5px 0;border:none;border-top:1px solid #e2e8f0;">
+                                        ${buatTabelDetail(stats)}
+                                    </div>
+                                `);
+                            }
+                            fLayer.on({
+                                mouseover: (e) => {
+                                    const target = e.target;
+                                    if (target !== layerTerpilih) {
+                                        target.setStyle({ weight: 3, color: "#0f172a", fillOpacity: 0.9 });
+                                        target.bringToFront();
+                                    }
+                                    if (layerTerpilih) layerTerpilih.bringToFront();
+                                    infoControl.update(stats);
+                                },
+                                mouseout: (e) => {
+                                    if (e.target !== layerTerpilih) {
+                                        layer.resetStyle(e.target);
+                                    }
+                                    infoControl.update(layerTerpilih ? parentLayerTerpilih._stats : undefined);
+                                },
+                                click: (e) => {
+                                    L.DomEvent.stopPropagation(e);
+                                    if (layerTerpilih && parentLayerTerpilih) {
+                                        parentLayerTerpilih.resetStyle(layerTerpilih);
+                                    }
+                                    layerTerpilih = e.target;
+                                    parentLayerTerpilih = layer;
+                                    layerTerpilih.setStyle(gayaTerpilih());
+                                    layerTerpilih.bringToFront();
+                                    infoControl.update(stats);
+                                    map.fitBounds(e.target.getBounds(), { padding: [20, 20] });
+                                }
+                            });
+                        }
+                    });
+                    layer._stats = stats;
+                    layer.addTo(grupProvinsi);
+                    layersGeoJson.push(layer);
+                });
+
+                map.fitBounds(grupProvinsi.getBounds(), { padding: [20, 20] });
+                status.textContent = `${hasilGeoJson.length} provinsi Pulau Jawa dimuat (GeoJSON + petani_jawa.json)`;
+            } catch (err) {
+                console.error(err);
+                status.textContent = `Gagal memuat data: ${err.message}`;
+            }
+        }
+
+        map.on("click", () => {
+            if (layerTerpilih && parentLayerTerpilih) {
+                parentLayerTerpilih.resetStyle(layerTerpilih);
+                layerTerpilih = null;
+                parentLayerTerpilih = null;
+                infoControl.update();
+            }
+        });
+
+        document.getElementById("pilih-metrik").addEventListener("change", (e) => {
+            metrikAktif = e.target.value;
+            layersGeoJson.forEach((layer) => {
+                layer.setStyle(() => gayaFitur(layer._stats));
+            });
+            if (layerTerpilih) {
+                layerTerpilih.setStyle(gayaTerpilih());
+                layerTerpilih.bringToFront();
+            }
+            legendaControl.update();
+        });
+
+        muatData();
+    </script>
+</body>
+</html>

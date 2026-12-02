@@ -1,0 +1,68 @@
+[
+  {
+    "no": 1,
+    "kode": "31",
+    "nama_provinsi": "DKI Jakarta",
+    "tahun": 2024,
+    "luas_wilayah_km2": 660.98,
+    "populasi": 10684900,
+    "jumlah_petani": 13416,
+    "luas_panen_padi_ha": 498.31,
+    "kepadatan_penduduk": 16165.24
+  },
+  {
+    "no": 2,
+    "kode": "32",
+    "nama_provinsi": "Jawa Barat",
+    "tahun": 2024,
+    "luas_wilayah_km2": 37053.33,
+    "populasi": 50345200,
+    "jumlah_petani": 3249879,
+    "luas_panen_padi_ha": 1475362.09,
+    "kepadatan_penduduk": 1358.72
+  },
+  {
+    "no": 3,
+    "kode": "33",
+    "nama_provinsi": "Jawa Tengah",
+    "tahun": 2024,
+    "luas_wilayah_km2": 34347.43,
+    "populasi": 37892300,
+    "jumlah_petani": 4218349,
+    "luas_panen_padi_ha": 1554777.14,
+    "kepadatan_penduduk": 1103.21
+  },
+  {
+    "no": 4,
+    "kode": "34",
+    "nama_provinsi": "DI Yogyakarta",
+    "tahun": 2024,
+    "luas_wilayah_km2": 3170.64,
+    "populasi": 3759500,
+    "jumlah_petani": 431133,
+    "luas_panen_padi_ha": 96976.13,
+    "kepadatan_penduduk": 1185.72
+  },
+  {
+    "no": 5,
+    "kode": "35",
+    "nama_provinsi": "Jawa Timur",
+    "tahun": 2024,
+    "luas_wilayah_km2": 48036.84,
+    "populasi": 41814500,
+    "jumlah_petani": 5676717,
+    "luas_panen_padi_ha": 1616985.05,
+    "kepadatan_penduduk": 870.47
+  },
+  {
+    "no": 6,
+    "kode": "36",
+    "nama_provinsi": "Banten",
+    "tahun": 2024,
+    "luas_wilayah_km2": 9352.77,
+    "populasi": 12431400,
+    "jumlah_petani": 609226,
+    "luas_panen_padi_ha": 299090.79,
+    "kepadatan_penduduk": 1329.17
+  }
+]
